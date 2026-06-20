@@ -28,6 +28,7 @@ export default function HabitChecklist({ habits, onRefreshHabits, onRefreshLogs,
   
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Load existing checks whenever date or logs list changes
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function HabitChecklist({ habits, onRefreshHabits, onRefreshLogs,
   const handleSaveLogs = async () => {
     setIsSaving(true);
     setSaveSuccess(false);
+    setError(null);
 
     const totalWeight = habits.reduce((acc, h) => acc + h.points, 0) || 1;
     const currentWeightCompleted = habits
@@ -72,9 +74,9 @@ export default function HabitChecklist({ habits, onRefreshHabits, onRefreshLogs,
       setSaveSuccess(true);
       onRefreshLogs();
       setTimeout(() => setSaveSuccess(false), 3000);
-    } catch (e) {
+    } catch (e: any) {
       console.error('Failed to log habits to Firestore:', e);
-      handleFirestoreError(e, OperationType.WRITE, `habitLogs/${selectedDate}`);
+      setError(e?.message || 'Failed to save logs to Firestore.');
     } finally {
       setIsSaving(false);
     }
@@ -83,6 +85,7 @@ export default function HabitChecklist({ habits, onRefreshHabits, onRefreshLogs,
   const handleCreateHabit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newHabitName.trim()) return;
+    setError(null);
 
     const newId = 'hb_' + Math.random().toString(36).substr(2, 9);
 
@@ -100,21 +103,22 @@ export default function HabitChecklist({ habits, onRefreshHabits, onRefreshLogs,
       setNewHabitName('');
       setIsAddingHabit(false);
       onRefreshHabits();
-    } catch (e) {
+    } catch (e: any) {
       console.error('Failed to create custom habit in Firestore:', e);
-      handleFirestoreError(e, OperationType.WRITE, `habits/${newId}`);
+      setError(e?.message || 'Failed to create habit in Firestore.');
     }
   };
 
   const handleDeleteHabit = async (id: string) => {
     if (!confirm('Are you sure you want to remove this habit option?')) return;
+    setError(null);
     try {
       const docRef = doc(db, 'habits', id);
       await deleteDoc(docRef);
       onRefreshHabits();
-    } catch (e) {
+    } catch (e: any) {
       console.error('Failed to delete habit from Firestore:', e);
-      handleFirestoreError(e, OperationType.DELETE, `habits/${id}`);
+      setError(e?.message || 'Failed to delete habit. Check Firebase security rules or connectivity.');
     }
   };
 
@@ -207,6 +211,19 @@ export default function HabitChecklist({ habits, onRefreshHabits, onRefreshLogs,
             <span>Customize</span>
           </button>
         </div>
+
+        {error && (
+          <div className="mb-4 p-3.5 bg-red-50/50 border border-red-200/50 rounded-2xl text-xs text-red-900 flex items-center justify-between font-medium">
+            <span>⚠️ {error}</span>
+            <button 
+              type="button"
+              onClick={() => setError(null)} 
+              className="ml-2 text-red-600 hover:text-red-850 text-xs font-bold uppercase tracking-wider cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        )}
 
         {/* Create Habit panel expand */}
         <AnimatePresence>
@@ -353,17 +370,18 @@ export default function HabitChecklist({ habits, onRefreshHabits, onRefreshLogs,
                   </div>
                 </div>
 
-                {/* Delete button only if custom added */}
-                {habit.id !== 'hb_1' && habit.id !== 'hb_2' && habit.id !== 'hb_3' && habit.id !== 'hb_4' && habit.id !== 'hb_5' && habit.id !== 'hb_6' && (
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteHabit(habit.id)}
-                    className="p-1.5 text-pink-400 hover:text-red-500 rounded-lg hover:bg-red-50/60 transition cursor-pointer"
-                    title="Remove custom activity"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                {/* Delete button */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteHabit(habit.id);
+                  }}
+                  className="p-1.5 text-pink-400 hover:text-red-500 rounded-lg hover:bg-red-50/60 transition cursor-pointer"
+                  title="Remove activity"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
               </motion.div>
             );
           })}

@@ -8,8 +8,8 @@ interface LoginFormProps {
 }
 
 export default function LoginForm({ onSuccess }: LoginFormProps) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState('Asmaa');
+  const [password, setPassword] = useState('amosa');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 

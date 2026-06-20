@@ -18,7 +18,7 @@ export default function App() {
 
   const fetchHabits = async () => {
     try {
-      const q = query(collection(db, 'habits'), orderBy('createdAt', 'asc'));
+      const q = collection(db, 'habits');
       const querySnapshot = await getDocs(q);
       const items: Habit[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -33,15 +33,21 @@ export default function App() {
           createdAt: data.createdAt,
         } as Habit);
       });
+      // Sort in-memory safely to avoid Firestore indexing or missing property filtering issues
+      items.sort((a, b) => {
+        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return dateA - dateB;
+      });
       setHabits(items);
     } catch (err) {
-      console.error('Error loading Firestore habits:', err);
+      console.error('Error loading habits from Firestore:', err);
     }
   };
 
   const fetchLogs = async () => {
     try {
-      const q = query(collection(db, 'habitLogs'), orderBy('date', 'desc'));
+      const q = collection(db, 'habitLogs');
       const querySnapshot = await getDocs(q);
       const items: HabitLog[] = [];
       querySnapshot.forEach((docSnap) => {
@@ -55,9 +61,11 @@ export default function App() {
           score: Number(data.score) || 0,
         } as HabitLog);
       });
+      // Sort in-memory descending by date
+      items.sort((a, b) => b.date.localeCompare(a.date));
       setLogs(items);
     } catch (err) {
-      console.error('Error loading Firestore habit logs:', err);
+      console.error('Error loading habit logs from Firestore:', err);
     }
   };
 

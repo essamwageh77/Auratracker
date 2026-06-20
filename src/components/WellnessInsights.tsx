@@ -18,15 +18,17 @@ export default function WellnessInsights({ logs, habits }: WellnessInsightsProps
 
   const fetchHistoryAndCurrent = async () => {
     try {
-      const q = query(collection(db, 'reports'), orderBy('dateGenerated', 'desc'));
+      const q = collection(db, 'reports');
       const querySnapshot = await getDocs(q);
       const items: TrendReport[] = [];
       querySnapshot.forEach((docSnap) => {
         items.push(docSnap.data() as TrendReport);
       });
 
+      // Sort in-memory descending by dateGenerated
+      items.sort((a, b) => new Date(b.dateGenerated).getTime() - new Date(a.dateGenerated).getTime());
+
       if (items.length > 0) {
-        // Sorted automatically by Firestore orderBy
         setReport(items[0]);
         setHistory(items);
       } else {
