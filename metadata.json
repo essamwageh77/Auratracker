@@ -1,0 +1,6 @@
+{
+  "name": "Smart Activity Tracker",
+  "description": "A glassy, girl-focused wellness and smart activity tracker tailored for tracking multi-disciplinary practices like yoga and dancing. It features direct log mechanics, interactive progress analytics, and AI-driven weekly wellness recommendations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

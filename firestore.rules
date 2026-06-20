@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global safety net catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common security validators
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 2. Habits collection rules
+    match /habits/{habitId} {
+      allow read: if true; // Publicly readable for the application
+      allow write, delete: if true; // Editable by user during direct client customization
+    }
+
+    // 3. Daily log checklists rules
+    match /habitLogs/{logDate} {
+      allow read, write: if true; // Trackable and recordable client-side
+    }
+
+    // 4. Reports overview rules
+    match /reports/{reportId} {
+      allow read, write: if true; // Analytics accessible and writable on-demand
+    }
+  }
+}

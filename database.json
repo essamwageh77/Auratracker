@@ -1,0 +1,61 @@
+{
+  "habits": [
+    {
+      "id": "hb_1",
+      "name": "Morning Yoga Flow",
+      "category": "fitness",
+      "icon": "🧘‍♀️",
+      "points": 15,
+      "targetFrequencyDays": 7,
+      "createdAt": "2026-06-17T00:00:00.000Z"
+    },
+    {
+      "id": "hb_2",
+      "name": "Dancing & Zumba",
+      "category": "fitness",
+      "icon": "💃",
+      "points": 20,
+      "targetFrequencyDays": 3,
+      "createdAt": "2026-06-17T00:00:00.000Z"
+    },
+    {
+      "id": "hb_3",
+      "name": "Hydration (Drink 2L Water)",
+      "category": "hydration",
+      "icon": "💧",
+      "points": 10,
+      "targetFrequencyDays": 7,
+      "createdAt": "2026-06-17T00:00:00.000Z"
+    },
+    {
+      "id": "hb_4",
+      "name": "Mindful Breathing",
+      "category": "mindfulness",
+      "icon": "🧘",
+      "points": 15,
+      "targetFrequencyDays": 7,
+      "createdAt": "2026-06-17T00:00:00.000Z"
+    },
+    {
+      "id": "hb_5",
+      "name": "Glow Skin Care Routine",
+      "category": "skin Care",
+      "icon": "✨",
+      "points": 15,
+      "targetFrequencyDays": 7,
+      "createdAt": "2026-06-17T00:00:00.000Z"
+    },
+    {
+      "id": "hb_6",
+      "name": "Read a motivating book",
+      "category": "wellness",
+      "icon": "📖",
+      "points": 10,
+      "targetFrequencyDays": 5,
+      "createdAt": "2026-06-17T00:00:00.000Z"
+    }
+  ],
+  "habitLogs": [],
+  "reports": [],
+  "activities": []
+}

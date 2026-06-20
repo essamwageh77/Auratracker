@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "Habit": {
+      "title": "Habit",
+      "description": "Represents a tracked user habit option",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["fitness", "mindfulness", "wellness", "hydration", "skin Care", "custom"] },
+        "icon": { "type": "string" },
+        "points": { "type": "integer" },
+        "targetFrequencyDays": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "icon", "points", "targetFrequencyDays", "createdAt"]
+    },
+    "HabitLog": {
+      "title": "HabitLog",
+      "description": "Represents check-off history for a specific date",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string" },
+        "completedHabitIds": { "type": "array" },
+        "mood": { "type": "string" },
+        "notes": { "type": "string" },
+        "score": { "type": "integer" }
+      },
+      "required": ["id", "date", "completedHabitIds", "mood", "score"]
+    },
+    "TrendReport": {
+      "title": "TrendReport",
+      "description": "Represents AI generated weekly reflection card profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "dateGenerated": { "type": "string" },
+        "title": { "type": "string" },
+        "averageScorePercentage": { "type": "integer" },
+        "energyLevels": { "type": "string" },
+        "summary": { "type": "string" },
+        "recommendations": { "type": "array" },
+        "insights": { "type": "array" }
+      },
+      "required": ["id", "dateGenerated", "title", "averageScorePercentage", "energyLevels", "summary", "recommendations", "insights"]
+    }
+  },
+  "firestore": {
+    "habits": {
+      "schema": "Habit",
+      "description": "Customizable list of habit tracking options"
+    },
+    "habitLogs": {
+      "schema": "HabitLog",
+      "description": "Daily habit logs containing checklist status and scores"
+    },
+    "reports": {
+      "schema": "TrendReport",
+      "description": "AI Trend reports generated on demand"
+    }
+  }
+}
