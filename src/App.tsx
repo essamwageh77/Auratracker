@@ -4,7 +4,6 @@ import LoginForm from './components/LoginForm';
 import HabitChecklist from './components/HabitChecklist';
 import HabitStats from './components/HabitStats';
 import WellnessInsights from './components/WellnessInsights';
-import FloatingAssistant from './components/FloatingAssistant';
 import { Sparkles, Power, Award, Calendar, Layers, Activity } from 'lucide-react';
 import { motion } from 'motion/react';
 import { collection, getDocs, query, orderBy } from 'firebase/firestore';
@@ -16,9 +15,6 @@ export default function App() {
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [activeTab, setActiveTab] = useState<'checklist' | 'insights'>('checklist');
   const [loading, setLoading] = useState(true);
-
-  // Helper for floating assistant
-  const todayStr = new Date().toISOString().split('T')[0];
 
   const fetchHabits = async () => {
     try {
@@ -118,7 +114,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen pb-16 relative">
-      <FloatingAssistant habits={habits} logs={logs} selectedDate={todayStr} />
       {/* Dynamic Background Glass Bubble details */}
       <div className="absolute top-20 left-[10%] w-72 h-72 bg-pink-200/20 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-20 right-[10%] w-96 h-96 bg-purple-200/20 rounded-full blur-3xl pointer-events-none" />
