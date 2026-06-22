@@ -81,14 +81,9 @@ export default function App() {
     const stored = localStorage.getItem('auratrack_session');
     if (stored) {
       try {
-        const parsed = JSON.parse(stored);
-        if (parsed?.isAuthenticated) {
-          setSession(parsed);
-        } else {
-          setLoading(false);
-        }
+        setSession(JSON.parse(stored));
       } catch (e) {
-        setLoading(false);
+        // Safe skip
       }
     } else {
       setLoading(false);
