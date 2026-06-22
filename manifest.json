@@ -1,0 +1,24 @@
+{
+  "name": "Smart Activity Tracker",
+  "short_name": "Wellness",
+  "id": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ff85a1",
+  "description": "Smart Activity Tracking for wellness and balance.",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/5354/5354673.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/5354/5354673.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
