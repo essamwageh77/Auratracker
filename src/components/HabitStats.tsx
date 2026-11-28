@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { HabitLog, Habit, CATEGORY_METADATA } from '../types';
+import { HabitLog, Habit, CATEGORY_METADATA, getLocalDateString } from '../types';
 import {
   AreaChart,
   Area,
@@ -58,7 +58,7 @@ export default function HabitStats({ logs, habits }: HabitStatsProps) {
     // Calculate completion streaks
     const sortedLogs = [...logs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     let streak = 0;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString();
     let checkDateStr = todayStr;
     
     // Streaks can be simple counting back of consecutive active log dates
@@ -68,21 +68,21 @@ export default function HabitStats({ logs, habits }: HabitStatsProps) {
       if (foundIdx) {
         uniqueDateStreak++;
         // Go 1 day back
-        const d = new Date(checkDateStr);
+        const d = new Date(`${checkDateStr}T12:00:00`);
         d.setDate(d.getDate() - 1);
-        checkDateStr = d.toISOString().split('T')[0];
+        checkDateStr = getLocalDateString(d);
       } else {
         // If streak was check-starting but today didn't log yet, check yesterday to persist streak
         if (checkDateStr === todayStr) {
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
-          checkDateStr = yesterday.toISOString().split('T')[0];
+          checkDateStr = getLocalDateString(yesterday);
           const foundYes = logs.find((l) => l.date === checkDateStr && l.completedHabitIds.length > 0);
           if (foundYes) {
             uniqueDateStreak++;
-            const d = new Date(checkDateStr);
+            const d = new Date(`${checkDateStr}T12:00:00`);
             d.setDate(d.getDate() - 1);
-            checkDateStr = d.toISOString().split('T')[0];
+            checkDateStr = getLocalDateString(d);
             continue;
           }
         }
@@ -105,7 +105,7 @@ export default function HabitStats({ logs, habits }: HabitStatsProps) {
     for (let i = 6; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      const str = d.toISOString().split('T')[0];
+      const str = getLocalDateString(d);
       dataMap[str] = 0; // Default score
     }
 
@@ -206,7 +206,7 @@ export default function HabitStats({ logs, habits }: HabitStatsProps) {
             <Sparkles className="w-7 h-7" />
           </div>
           <div>
-            <h4 className="text-lg font-bold font-display text-pink-950 uppercase tracking-wide">Ready for Asmaa</h4>
+            <h4 className="text-lg font-bold font-display text-pink-950 uppercase tracking-wide">Ready Asmaa!</h4>
             <p className="text-xs text-pink-700/80 max-w-md mx-auto mt-1 font-medium">
               Daily habit checking populates the charts instantly. Complete your checklist to see your self-love aura index!
             </p>

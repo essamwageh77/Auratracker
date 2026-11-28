@@ -1,14 +1,133 @@
 import { useState, useEffect } from 'react';
-import { AuthSession, Habit, HabitLog } from './types';
+import { AuthSession, Habit, HabitLog, HABITS_STORAGE_KEY, HABITS_CUSTOMIZED_KEY, getLocalDateString } from './types';
 import LoginForm from './components/LoginForm';
 import HabitChecklist from './components/HabitChecklist';
 import HabitStats from './components/HabitStats';
 import WellnessInsights from './components/WellnessInsights';
 import FloatingAssistant from './components/FloatingAssistant';
-import { Sparkles, Power, Award, Calendar, Layers, Activity } from 'lucide-react';
-import { motion } from 'motion/react';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { Sparkles, Power, Award, AlertTriangle, RefreshCw, Copy, Check } from 'lucide-react';
+import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
+import { db, isFirestorePermissionError, getFirestoreErrorMessage } from './firebase';
+
+const DEFAULT_STARTER_HABITS: Habit[] = [
+  {
+    id: 'hb_1',
+    name: 'Morning Yoga Flow',
+    category: 'fitness',
+    icon: '🧘‍♀️',
+    points: 15,
+    targetFrequencyDays: 7,
+    createdAt: '2026-06-17T00:00:00.000Z',
+  },
+  {
+    id: 'hb_2',
+    name: 'Dancing & Zumba',
+    category: 'fitness',
+    icon: '💃',
+    points: 20,
+    targetFrequencyDays: 3,
+    createdAt: '2026-06-17T00:01:00.000Z',
+  },
+  {
+    id: 'hb_3',
+    name: 'Hydration (Drink 2L Water)',
+    category: 'hydration',
+    icon: '💧',
+    points: 10,
+    targetFrequencyDays: 7,
+    createdAt: '2026-06-17T00:02:00.000Z',
+  },
+  {
+    id: 'hb_4',
+    name: 'Mindful Breathing',
+    category: 'mindfulness',
+    icon: '🧘',
+    points: 15,
+    targetFrequencyDays: 7,
+    createdAt: '2026-06-17T00:03:00.000Z',
+  },
+  {
+    id: 'hb_5',
+    name: 'Glow Skin Care Routine',
+    category: 'skin Care',
+    icon: '✨',
+    points: 15,
+    targetFrequencyDays: 7,
+    createdAt: '2026-06-17T00:04:00.000Z',
+  },
+  {
+    id: 'hb_6',
+    name: 'Read a motivating book',
+    category: 'wellness',
+    icon: '📖',
+    points: 10,
+    targetFrequencyDays: 5,
+    createdAt: '2026-06-17T00:05:00.000Z',
+  },
+];
+
+const FIRESTORE_RULES_SNIPPET = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\\\-]+$');
+    }
+    function isValidHabit(data) {
+      return data.keys().hasAll(['name', 'category', 'icon', 'points', 'targetFrequencyDays', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'category', 'icon', 'points', 'targetFrequencyDays', 'createdAt', 'subTasks'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.category in ['fitness', 'mindfulness', 'wellness', 'hydration', 'skin Care', 'custom']
+        && data.icon is string && data.icon.size() > 0 && data.icon.size() <= 16
+        && data.points is number && data.points >= 1 && data.points <= 50
+        && data.targetFrequencyDays is number && data.targetFrequencyDays >= 1 && data.targetFrequencyDays <= 31
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && (!('subTasks' in data) || (data.subTasks is list && data.subTasks.size() <= 30));
+    }
+    function isValidHabitLog(data) {
+      return data.keys().hasAll(['date', 'completedHabitIds', 'mood', 'score'])
+        && data.keys().hasOnly(['id', 'date', 'completedHabitIds', 'completedSubTasks', 'mood', 'notes', 'score'])
+        && data.date is string && data.date.size() == 10
+        && data.completedHabitIds is list && data.completedHabitIds.size() <= 100
+        && (!('completedSubTasks' in data) || data.completedSubTasks is map)
+        && data.mood is string && data.mood.size() > 0 && data.mood.size() <= 64
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.score is number && data.score >= 0 && data.score <= 100;
+    }
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'dateGenerated', 'title', 'averageScorePercentage', 'energyLevels', 'summary', 'recommendations', 'insights'])
+        && data.keys().hasOnly(['id', 'dateGenerated', 'title', 'averageScorePercentage', 'energyLevels', 'summary', 'recommendations', 'insights'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.dateGenerated is string && data.dateGenerated.size() > 0 && data.dateGenerated.size() <= 64
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.averageScorePercentage is number && data.averageScorePercentage >= 0 && data.averageScorePercentage <= 100
+        && data.energyLevels is string && data.energyLevels.size() > 0 && data.energyLevels.size() <= 150
+        && data.summary is string && data.summary.size() > 0 && data.summary.size() <= 4000
+        && data.recommendations is list && data.recommendations.size() <= 20
+        && data.insights is list && data.insights.size() <= 20;
+    }
+    match /test/connection {
+      allow get: if true;
+    }
+    match /habits/{habitId} {
+      allow read: if true;
+      allow create, update: if isValidId(habitId) && isValidHabit(request.resource.data);
+      allow delete: if isValidId(habitId);
+    }
+    match /habitLogs/{logDate} {
+      allow read: if true;
+      allow create, update: if isValidId(logDate) && isValidHabitLog(request.resource.data);
+      allow delete: if isValidId(logDate);
+    }
+    match /reports/{reportId} {
+      allow read: if true;
+      allow create, update: if isValidId(reportId) && isValidReport(request.resource.data);
+      allow delete: if isValidId(reportId);
+    }
+  }
+}`;
 
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -16,9 +135,28 @@ export default function App() {
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [activeTab, setActiveTab] = useState<'checklist' | 'insights'>('checklist');
   const [loading, setLoading] = useState(true);
+  const [firestoreWarning, setFirestoreWarning] = useState<string | null>(null);
+  const [usingLocalFallback, setUsingLocalFallback] = useState(false);
+  const [copiedRules, setCopiedRules] = useState(false);
 
-  // Helper for floating assistant
-  const todayStr = new Date().toISOString().split('T')[0];
+  // Helper for floating assistant (tracks local day and updates automatically when a new day starts)
+  const [todayStr, setTodayStr] = useState<string>(() => getLocalDateString());
+
+  useEffect(() => {
+    const syncToday = () => {
+      const current = getLocalDateString();
+      setTodayStr((prev) => (prev !== current ? current : prev));
+    };
+
+    const interval = setInterval(syncToday, 60000);
+    window.addEventListener('focus', syncToday);
+    document.addEventListener('visibilitychange', syncToday);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncToday);
+      document.removeEventListener('visibilitychange', syncToday);
+    };
+  }, []);
 
   const fetchHabits = async () => {
     try {
@@ -35,17 +173,97 @@ export default function App() {
           points: Number(data.points) || 0,
           targetFrequencyDays: Number(data.targetFrequencyDays) || 7,
           createdAt: data.createdAt,
+          ...(Array.isArray(data.subTasks) ? { subTasks: data.subTasks } : {}),
         } as Habit);
       });
-      // Sort in-memory safely to avoid Firestore indexing or missing property filtering issues
+      if (items.length === 0 && !localStorage.getItem('auratrack_firestore_seeded')) {
+        let seedSource: Habit[] = DEFAULT_STARTER_HABITS;
+        const localSaved = localStorage.getItem(HABITS_STORAGE_KEY);
+        if (localSaved) {
+          try {
+            const parsed = JSON.parse(localSaved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              seedSource = parsed;
+            }
+          } catch {
+            // Fall back to default habits
+          }
+        } else {
+          try {
+            const res = await fetch('/api/habits');
+            const apiData = await res.json();
+            if (res.ok && apiData.success && Array.isArray(apiData.habits) && apiData.habits.length > 0) {
+              seedSource = apiData.habits;
+            }
+          } catch {
+            // Use DEFAULT_STARTER_HABITS
+          }
+        }
+
+        for (const h of seedSource) {
+          const { id, ...rest } = h;
+          const safeId = id || 'hb_' + Math.random().toString(36).substr(2, 9);
+          await setDoc(doc(db, 'habits', safeId), {
+            name: rest.name,
+            category: rest.category,
+            icon: rest.icon,
+            points: Number(rest.points) || 10,
+            targetFrequencyDays: Number(rest.targetFrequencyDays) || 7,
+            createdAt: rest.createdAt || new Date().toISOString(),
+            ...(Array.isArray(rest.subTasks) && rest.subTasks.length > 0 ? { subTasks: rest.subTasks } : {}),
+          });
+          items.push({ ...rest, id: safeId });
+        }
+        localStorage.setItem('auratrack_firestore_seeded', 'true');
+      }
+
       items.sort((a, b) => {
         const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
         const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         return dateA - dateB;
       });
       setHabits(items);
+      localStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(items));
+      setFirestoreWarning(null);
+      setUsingLocalFallback(false);
     } catch (err) {
-      console.error('Error loading habits from Firestore:', err);
+      if (isFirestorePermissionError(err)) {
+        console.warn('Firestore permission denied while loading habits; using local storage fallback.', err);
+        setFirestoreWarning(getFirestoreErrorMessage(err, 'Firestore permission denied.'));
+        setUsingLocalFallback(true);
+
+        const isCustomized = localStorage.getItem(HABITS_CUSTOMIZED_KEY) === 'true';
+        const saved = localStorage.getItem(HABITS_STORAGE_KEY);
+        if (isCustomized && saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              setHabits(parsed);
+              return;
+            }
+          } catch {
+            // Fall through to server fetch if local cache is corrupted
+          }
+        }
+
+        try {
+          const res = await fetch('/api/habits');
+          const data = await res.json();
+          if (res.ok && data.success && Array.isArray(data.habits)) {
+            setHabits(data.habits);
+            localStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(data.habits));
+            return;
+          }
+        } catch {
+          // Static hosting fallback via localStorage
+        }
+        if (saved) {
+          setHabits(JSON.parse(saved));
+        }
+      } else {
+        console.warn('Could not load habits from Firestore:', err);
+        setFirestoreWarning(getFirestoreErrorMessage(err, 'Unable to load habits from Firestore.'));
+      }
     }
   };
 
@@ -60,16 +278,39 @@ export default function App() {
           id: docSnap.id,
           date: data.date,
           completedHabitIds: data.completedHabitIds || [],
+          completedSubTasks: data.completedSubTasks || {},
           mood: data.mood,
           notes: data.notes || '',
           score: Number(data.score) || 0,
         } as HabitLog);
       });
-      // Sort in-memory descending by date
       items.sort((a, b) => b.date.localeCompare(a.date));
       setLogs(items);
     } catch (err) {
-      console.error('Error loading habit logs from Firestore:', err);
+      if (isFirestorePermissionError(err)) {
+        console.warn('Firestore permission denied while loading habit logs; using local server storage fallback.', err);
+        setFirestoreWarning(getFirestoreErrorMessage(err, 'Firestore permission denied.'));
+        setUsingLocalFallback(true);
+        try {
+          const res = await fetch('/api/habit-logs');
+          const data = await res.json();
+          if (res.ok && data.success && Array.isArray(data.habitLogs)) {
+            const items: HabitLog[] = [...data.habitLogs].sort((a: HabitLog, b: HabitLog) =>
+              b.date.localeCompare(a.date)
+            );
+            setLogs(items);
+            return;
+          }
+        } catch {
+          // Static hosting fallback via localStorage
+        }
+        const saved = localStorage.getItem('auratrack_local_logs');
+        if (saved) {
+          setLogs(JSON.parse(saved));
+        }
+      } else {
+        console.warn('Could not load habit logs from Firestore:', err);
+      }
     }
   };
 
@@ -78,6 +319,16 @@ export default function App() {
     await fetchHabits();
     await fetchLogs();
     setLoading(false);
+  };
+
+  const handleCopyRules = async () => {
+    try {
+      await navigator.clipboard.writeText(FIRESTORE_RULES_SNIPPET);
+      setCopiedRules(true);
+      setTimeout(() => setCopiedRules(false), 2500);
+    } catch {
+      // Clipboard API unavailable
+    }
   };
 
   useEffect(() => {
@@ -222,6 +473,38 @@ export default function App() {
           </div>
         ) : (
           <div className="space-y-6">
+            {firestoreWarning && (
+              <div className="glass-panel p-4 rounded-2xl border border-amber-200/80 bg-amber-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start space-x-2.5 text-xs text-amber-950">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Cloud Sync Paused — Using Local Backup Mode</p>
+                    <p className="text-amber-800/90 mt-0.5 leading-relaxed">
+                      {firestoreWarning} Your changes are saved locally in the meantime.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center space-x-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCopyRules}
+                    className="py-1.5 px-3 rounded-xl bg-white/80 hover:bg-white border border-amber-200 text-[11px] font-bold text-amber-900 flex items-center space-x-1 cursor-pointer transition"
+                  >
+                    {copiedRules ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedRules ? 'Rules Copied' : 'Copy Rules'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={loadAllData}
+                    className="py-1.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold flex items-center space-x-1 cursor-pointer transition shadow-xs"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Retry Sync</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* 1. Global Habits Metrics / Interactive Dashboard is always rendering on top for high visual energy */}
             <section id="section-global-stats">
               <HabitStats logs={logs} habits={habits} />
@@ -238,6 +521,7 @@ export default function App() {
                       logs={logs}
                       onRefreshHabits={fetchHabits}
                       onRefreshLogs={fetchLogs}
+                      useLocalFallback={usingLocalFallback}
                     />
                   </section>
 

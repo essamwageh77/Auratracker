@@ -1,30 +1,76 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 1. Global safety net catch-all
+    // Global safety net catch-all
     match /{document=**} {
       allow read, write: if false;
     }
 
     // Common security validators
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    // 2. Habits collection rules
+    function isValidHabit(data) {
+      return data.keys().hasAll(['name', 'category', 'icon', 'points', 'targetFrequencyDays', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'category', 'icon', 'points', 'targetFrequencyDays', 'createdAt', 'subTasks'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.category in ['fitness', 'mindfulness', 'wellness', 'hydration', 'skin Care', 'custom']
+        && data.icon is string && data.icon.size() > 0 && data.icon.size() <= 16
+        && data.points is number && data.points >= 1 && data.points <= 50
+        && data.targetFrequencyDays is number && data.targetFrequencyDays >= 1 && data.targetFrequencyDays <= 31
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 64
+        && (!('subTasks' in data) || (data.subTasks is list && data.subTasks.size() <= 30));
+    }
+
+    function isValidHabitLog(data) {
+      return data.keys().hasAll(['date', 'completedHabitIds', 'mood', 'score'])
+        && data.keys().hasOnly(['id', 'date', 'completedHabitIds', 'completedSubTasks', 'mood', 'notes', 'score'])
+        && data.date is string && data.date.size() == 10
+        && data.completedHabitIds is list && data.completedHabitIds.size() <= 100
+        && (!('completedSubTasks' in data) || data.completedSubTasks is map)
+        && data.mood is string && data.mood.size() > 0 && data.mood.size() <= 64
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && data.score is number && data.score >= 0 && data.score <= 100;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'dateGenerated', 'title', 'averageScorePercentage', 'energyLevels', 'summary', 'recommendations', 'insights'])
+        && data.keys().hasOnly(['id', 'dateGenerated', 'title', 'averageScorePercentage', 'energyLevels', 'summary', 'recommendations', 'insights'])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.dateGenerated is string && data.dateGenerated.size() > 0 && data.dateGenerated.size() <= 64
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.averageScorePercentage is number && data.averageScorePercentage >= 0 && data.averageScorePercentage <= 100
+        && data.energyLevels is string && data.energyLevels.size() > 0 && data.energyLevels.size() <= 150
+        && data.summary is string && data.summary.size() > 0 && data.summary.size() <= 4000
+        && data.recommendations is list && data.recommendations.size() <= 20
+        && data.insights is list && data.insights.size() <= 20;
+    }
+
+    // Connectivity check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Habits collection rules
     match /habits/{habitId} {
-      allow read: if true; // Publicly readable for the application
-      allow write, delete: if true; // Editable by user during direct client customization
+      allow read: if true;
+      allow create, update: if isValidId(habitId) && isValidHabit(request.resource.data);
+      allow delete: if isValidId(habitId);
     }
 
-    // 3. Daily log checklists rules
+    // Daily log checklists rules
     match /habitLogs/{logDate} {
-      allow read, write: if true; // Trackable and recordable client-side
+      allow read: if true;
+      allow create, update: if isValidId(logDate) && isValidHabitLog(request.resource.data);
+      allow delete: if isValidId(logDate);
     }
 
-    // 4. Reports overview rules
+    // Reports overview rules
     match /reports/{reportId} {
-      allow read, write: if true; // Analytics accessible and writable on-demand
+      allow read: if true;
+      allow create, update: if isValidId(reportId) && isValidReport(request.resource.data);
+      allow delete: if isValidId(reportId);
     }
   }
 }

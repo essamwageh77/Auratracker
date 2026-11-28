@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import { TrendReport, HabitLog, Habit } from '../types';
 import { Sparkles, RefreshCw, Feather, Heart, Compass, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { collection, getDocs, doc, setDoc, query, orderBy } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { collection, getDocs, doc, setDoc } from 'firebase/firestore';
+import { db, isFirestorePermissionError } from '../firebase';
 
 interface WellnessInsightsProps {
   logs: HabitLog[];
@@ -25,7 +25,6 @@ export default function WellnessInsights({ logs, habits }: WellnessInsightsProps
         items.push(docSnap.data() as TrendReport);
       });
 
-      // Sort in-memory descending by dateGenerated
       items.sort((a, b) => new Date(b.dateGenerated).getTime() - new Date(a.dateGenerated).getTime());
 
       if (items.length > 0) {
@@ -36,7 +35,33 @@ export default function WellnessInsights({ logs, habits }: WellnessInsightsProps
         setHistory([]);
       }
     } catch (err) {
-      console.warn('Could not load insights history from Firestore:', err);
+      if (isFirestorePermissionError(err)) {
+        try {
+          const res = await fetch('/api/trends/history');
+          const data = await res.json();
+          if (res.ok && data.success && Array.isArray(data.reports) && data.reports.length > 0) {
+            const items: TrendReport[] = [...data.reports].sort(
+              (a: TrendReport, b: TrendReport) =>
+                new Date(b.dateGenerated).getTime() - new Date(a.dateGenerated).getTime()
+            );
+            setReport(items[0]);
+            setHistory(items);
+            return;
+          }
+        } catch {
+          // Static hosting fallback
+        }
+        const saved = localStorage.getItem('auratrack_local_reports');
+        if (saved) {
+          const items: TrendReport[] = JSON.parse(saved);
+          if (items.length > 0) {
+            setReport(items[0]);
+            setHistory(items);
+          }
+        }
+      } else {
+        console.warn('Could not load insights history from Firestore:', err);
+      }
     }
   };
 
@@ -58,8 +83,18 @@ export default function WellnessInsights({ logs, habits }: WellnessInsightsProps
       });
       const data = await response.json().catch(() => ({ success: false, message: 'Parse failed' }));
       if (response.ok && data.success) {
-        const docRef = doc(db, 'reports', data.report.id);
-        await setDoc(docRef, data.report);
+        try {
+          const docRef = doc(db, 'reports', data.report.id);
+          await setDoc(docRef, data.report);
+        } catch (saveErr) {
+          if (isFirestorePermissionError(saveErr)) {
+            const saved = localStorage.getItem('auratrack_local_reports');
+            const existing: TrendReport[] = saved ? JSON.parse(saved) : [];
+            localStorage.setItem('auratrack_local_reports', JSON.stringify([data.report, ...existing]));
+          } else {
+            throw saveErr;
+          }
+        }
 
         setReport(data.report);
         setHistory((prev) => [data.report, ...prev]);
@@ -138,14 +173,24 @@ export default function WellnessInsights({ logs, habits }: WellnessInsightsProps
           insights: fallbackInsights
         };
 
-        const docRef = doc(db, 'reports', localId);
-        await setDoc(docRef, generatedReport);
+        try {
+          const docRef = doc(db, 'reports', localId);
+          await setDoc(docRef, generatedReport);
+        } catch (firestoreErr) {
+          if (isFirestorePermissionError(firestoreErr)) {
+            const saved = localStorage.getItem('auratrack_local_reports');
+            const existing: TrendReport[] = saved ? JSON.parse(saved) : [];
+            localStorage.setItem('auratrack_local_reports', JSON.stringify([generatedReport, ...existing]));
+          } else {
+            throw firestoreErr;
+          }
+        }
 
         setReport(generatedReport);
         setHistory((prev) => [generatedReport, ...prev]);
       } catch (saveErr) {
-        console.error('Failed to save fallback report:', saveErr);
-        setError('Failed to generate or save trend card. Check database access.');
+        console.warn('Failed to save fallback report:', saveErr);
+        setError('Failed to generate or save trend card.');
       }
     } finally {
       setIsLoading(false);

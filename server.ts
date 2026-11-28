@@ -140,12 +140,12 @@ app.get('/api/habits', (req, res) => {
 });
 
 app.post('/api/habits', (req, res) => {
-  const { name, category, icon, points, targetFrequencyDays } = req.body;
+  const { name, category, icon, points, targetFrequencyDays, subTasks } = req.body;
   if (!name || !category || !icon) {
     return res.status(400).json({ success: false, message: 'Missing habit fields' });
   }
 
-  const newHabit = {
+  const newHabit: any = {
     id: 'hb_' + Math.random().toString(36).substr(2, 9),
     name,
     category,
@@ -155,12 +155,51 @@ app.post('/api/habits', (req, res) => {
     createdAt: new Date().toISOString(),
   };
 
+  if (Array.isArray(subTasks) && subTasks.length > 0) {
+    newHabit.subTasks = subTasks;
+  }
+
   const db = readDB();
   db.habits = db.habits || [];
   db.habits.push(newHabit);
   writeDB(db);
 
   res.json({ success: true, habit: newHabit });
+});
+
+app.patch('/api/habits/:id', (req, res) => {
+  const { id } = req.params;
+  const { name, category, icon, points, targetFrequencyDays, subTasks } = req.body;
+  const db = readDB();
+  db.habits = db.habits || [];
+  const idx = db.habits.findIndex((h: any) => h.id === id);
+  if (idx < 0) {
+    return res.status(404).json({ success: false, message: 'Habit not found' });
+  }
+  if (typeof name === 'string' && name.trim()) {
+    db.habits[idx].name = name.trim();
+  }
+  if (typeof category === 'string' && category) {
+    db.habits[idx].category = category;
+  }
+  if (typeof icon === 'string' && icon) {
+    db.habits[idx].icon = icon;
+  }
+  if (points !== undefined && !Number.isNaN(Number(points))) {
+    db.habits[idx].points = Number(points);
+  }
+  if (targetFrequencyDays !== undefined && !Number.isNaN(Number(targetFrequencyDays))) {
+    db.habits[idx].targetFrequencyDays = Number(targetFrequencyDays);
+  }
+  if (subTasks !== undefined) {
+    if (Array.isArray(subTasks) && subTasks.length > 0) {
+      db.habits[idx].subTasks = subTasks;
+    } else {
+      delete db.habits[idx].subTasks;
+    }
+  }
+  writeDB(db);
+  res.json({ success: true, habit: db.habits[idx] });
 });
 
 app.delete('/api/habits/:id', (req, res) => {
@@ -178,20 +217,30 @@ app.get('/api/habit-logs', (req, res) => {
 });
 
 app.post('/api/habit-logs', (req, res) => {
-  const { date, completedHabitIds, mood, notes } = req.body;
+  const { date, completedHabitIds, completedSubTasks, mood, notes } = req.body;
   if (!date) {
     return res.status(400).json({ success: false, message: 'Missing date parameter' });
   }
 
   const db = readDB();
   const habits = db.habits || DEFAULT_HABITS;
+  const safeCompletedIds = Array.isArray(completedHabitIds) ? completedHabitIds : [];
+  const safeSubTasks = completedSubTasks && typeof completedSubTasks === 'object' ? completedSubTasks : {};
 
-  // Calculate score index based on weighted points of checked habits vs all available habits
+  // Calculate score index based on weighted points (partial sub-task completion supported)
   const totalWeight = habits.reduce((acc: number, item: any) => acc + item.points, 0) || 1;
-  const completedWeight = habits
-    .filter((h: any) => completedHabitIds.includes(h.id))
-    .reduce((acc: number, item: any) => acc + item.points, 0);
-  
+  const completedWeight = habits.reduce((acc: number, item: any) => {
+    if (Array.isArray(item.subTasks) && item.subTasks.length > 0) {
+      const doneSubIds: string[] = Array.isArray(safeSubTasks[item.id]) ? safeSubTasks[item.id] : [];
+      if (doneSubIds.length > 0) {
+        const ratio = Math.min(1, doneSubIds.length / item.subTasks.length);
+        return acc + item.points * ratio;
+      }
+      return acc + (safeCompletedIds.includes(item.id) ? item.points : 0);
+    }
+    return acc + (safeCompletedIds.includes(item.id) ? item.points : 0);
+  }, 0);
+
   const score = Math.round((completedWeight / totalWeight) * 100);
 
   db.habitLogs = db.habitLogs || [];
@@ -199,10 +248,11 @@ app.post('/api/habit-logs', (req, res) => {
   // Find existing log for that specific date to upsert
   const existingIndex = db.habitLogs.findIndex((log: any) => log.date === date);
 
-  const updatedLog = {
+  const updatedLog: any = {
     id: existingIndex >= 0 ? db.habitLogs[existingIndex].id : 'hl_' + Math.random().toString(36).substr(2, 9),
     date,
-    completedHabitIds,
+    completedHabitIds: safeCompletedIds,
+    completedSubTasks: safeSubTasks,
     mood: mood || '✨ Glowy',
     notes: notes || '',
     score,

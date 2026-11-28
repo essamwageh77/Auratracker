@@ -1,19 +1,11 @@
 import { initializeApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
 import { getFirestore, doc, getDocFromServer } from "firebase/firestore";
+import firebaseConfig from "../firebase-applet-config.json";
 
-// Custom Firebase Configuration provided by the user
-const firebaseConfig = {
-  apiKey: "AIzaSyDOPauzegsgeAy8k31-a-prA5rxigfnkxI",
-  authDomain: "auratracker-5b76c.firebaseapp.com",
-  projectId: "auratracker-5b76c",
-  storageBucket: "auratracker-5b76c.firebasestorage.app",
-  messagingSenderId: "897874223490",
-  appId: "1:897874223490:web:2cc63e0f15d30226c46f9b"
-};
-
-// Initialize Firebase
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
 
 // Operational helper for standard strict Firestore exceptions
 export enum OperationType {
@@ -35,12 +27,26 @@ export interface FirestoreErrorInfo {
   }
 }
 
+export function isFirestorePermissionError(error: unknown): boolean {
+  if (!error) return false;
+  const code = (error as { code?: string })?.code;
+  const msg = error instanceof Error ? error.message : String(error);
+  return code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+}
+
+export function getFirestoreErrorMessage(error: unknown, fallback: string): string {
+  if (isFirestorePermissionError(error)) {
+    return `Firestore permission denied on project "${firebaseConfig.projectId}". Please publish the updated security rules in Firebase Console (Firestore Database > Rules).`;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: 'Asmaa',
-      email: 'asmouma@aura.tracker'
+      userId: auth.currentUser?.uid || 'Asmaa',
+      email: auth.currentUser?.email || 'asmouma@aura.tracker'
     },
     operationType,
     path
@@ -53,7 +59,6 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
 async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
-    console.log("Firestore standard connectivity verified.");
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.warn("Please check your Firebase configuration or network status.", error);

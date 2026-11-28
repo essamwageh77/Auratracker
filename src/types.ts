@@ -1,3 +1,8 @@
+export interface HabitSubTask {
+  id: string;
+  name: string;
+}
+
 export interface Habit {
   id: string;
   name: string;
@@ -6,12 +11,14 @@ export interface Habit {
   points: number; // weight of the activity
   targetFrequencyDays: number; // e.g. 7 means daily, 3 means 3 times a week
   createdAt: string;
+  subTasks?: HabitSubTask[]; // optional expandable sub-elements
 }
 
 export interface HabitLog {
   id: string;
   date: string; // YYYY-MM-DD
   completedHabitIds: string[]; // List of habit IDs checked off
+  completedSubTasks?: Record<string, string[]>; // Optional map of habitId -> checked subTask IDs
   mood: string;
   notes?: string;
   score: number; // Completion percentage, e.g., 80
@@ -45,3 +52,14 @@ export const CATEGORY_METADATA: Record<
   'skin Care': { label: 'Skin Care & Sparkle', color: '#fbbf24', bg: 'bg-amber-100/50', text: 'text-amber-800' },
   custom: { label: 'Habits Custom', color: '#94a3b8', bg: 'bg-slate-100/50', text: 'text-slate-800' },
 };
+
+export const HABITS_STORAGE_KEY = 'auratrack_local_habits';
+export const HABITS_CUSTOMIZED_KEY = 'auratrack_habits_customized';
+
+export function getLocalDateString(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+

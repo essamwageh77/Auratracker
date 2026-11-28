@@ -11,7 +11,8 @@
         "icon": { "type": "string" },
         "points": { "type": "integer" },
         "targetFrequencyDays": { "type": "integer" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "subTasks": { "type": "array" }
       },
       "required": ["id", "name", "category", "icon", "points", "targetFrequencyDays", "createdAt"]
     },
@@ -23,6 +24,7 @@
         "id": { "type": "string" },
         "date": { "type": "string" },
         "completedHabitIds": { "type": "array" },
+        "completedSubTasks": { "type": "object" },
         "mood": { "type": "string" },
         "notes": { "type": "string" },
         "score": { "type": "integer" }
